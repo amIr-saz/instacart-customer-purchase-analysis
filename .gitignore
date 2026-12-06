@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Generated outputs
+outputs/results/*
+!outputs/results/.gitkeep
+
+outputs/figures/*
+!outputs/figures/.gitkeep
+
+data/processed/*
+!data/processed/.gitkeep
+
+# OS / IDE
+.DS_Store
+.vscode/

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Instacart customer purchase analysis using NumPy, Pandas and Matplotlib.
 
-Uses the original Instacart CSV files in data/raw/ only.
+Uses the instructor-provided synthetic practice matrices and real Instacart category metadata.
 No sklearn, ready-made PCA, or recommender-system package is used.
 """
 from __future__ import annotations
@@ -77,136 +77,77 @@ def product_metadata_table( # جدول اطلاعات تکمیلی محصولا�
     return pd.DataFrame(rows)
 
 # ---------------------------------------------------------------------------
-# Data loading: original Instacart data
+# Data loading: instructor-provided practice dataset
 # ---------------------------------------------------------------------------
 
-def read_selected_order_lines( # ‌انتخاب خط های سفارش و خواندن انها    (مشتریان منتخب)
-    csv_path: Path,
-    selected_order_ids: set[int],
-    chunksize: int = 1_000_000,
-) -> pd.DataFrame:
-    """Read only order lines belonging to selected orders (memory-conscious)."""
-    if not csv_path.exists():
-        raise FileNotFoundError(f"Required file not found: {csv_path}")
-    pieces: list[pd.DataFrame] = []
-    for chunk in pd.read_csv(
-        csv_path,
-        usecols=["order_id", "product_id"],
-        dtype={"order_id": "int32", "product_id": "int32"},
-        chunksize=chunksize,
-    ):
-        selected = chunk[chunk["order_id"].isin(selected_order_ids)]
-        if not selected.empty:
-            pieces.append(selected)
-
-    if not pieces:
-        return pd.DataFrame(columns=["order_id", "product_id"])
-    return pd.concat(pieces, ignore_index=True)
-
-def load_real_instacart(data_dir: Path, results_dir: Path, processed_dir: Path):  # تابع مهم که میاد انتخاب مشتری و محصول انجام میده از دیتاست واقعی و  x , y میسازه 
-    """Select 1000 eligible users and 200 prior-only frequent products."""
+def load_instructor_dataset(data_dir: Path, results_dir: Path, processed_dir: Path):
+    """Load the instructor-provided synthetic matrices and product metadata."""
     required_files = [
-        "orders.csv",
-        "order_products__prior.csv",
-        "order_products__train.csv",
-        "products.csv",
-        "departments.csv",
-        "aisles.csv",
+        "DEMO_SYNTHETIC_X_prior.csv",
+        "DEMO_SYNTHETIC_Y_next_order.csv",
+        "DEMO_SYNTHETIC_products.csv",
+        "instacart_departments_real.csv",
+        "instacart_aisles_real.csv",
     ]
     missing = [name for name in required_files if not (data_dir / name).exists()]
     if missing:
         raise FileNotFoundError(
-            "Missing original Instacart files in " + str(data_dir) + ": " + ", ".join(missing)
+            "Missing instructor dataset files in " + str(data_dir) + ": " + ", ".join(missing)
         )
-    print("Reading orders.csv ...")
-    orders = pd.read_csv(
-        data_dir / "orders.csv",
-        usecols=["order_id", "user_id", "eval_set"],
-        dtype={"order_id": "int32", "user_id": "int32", "eval_set": "category"},
-)
-    prior_users = set(orders.loc[orders["eval_set"] == "prior", "user_id"].unique())
-    train_orders = orders.loc[orders["eval_set"] == "train", ["order_id", "user_id"]].copy()
-    train_users = set(train_orders["user_id"].unique())
-    eligible_users = np.array(sorted(prior_users.intersection(train_users)), dtype=np.int32)
-    if len(eligible_users)  <  N_CUSTOMERS:
+
+    print("Reading synthetic X and Y matrices ...")
+    x_frame = pd.read_csv(data_dir / "DEMO_SYNTHETIC_X_prior.csv")
+    y_frame = pd.read_csv(data_dir / "DEMO_SYNTHETIC_Y_next_order.csv")
+    products = pd.read_csv(data_dir / "DEMO_SYNTHETIC_products.csv")
+    departments = pd.read_csv(data_dir / "instacart_departments_real.csv")
+
+    require_columns(x_frame, ["user_id"], "DEMO_SYNTHETIC_X_prior.csv")
+    require_columns(y_frame, ["user_id"], "DEMO_SYNTHETIC_Y_next_order.csv")
+    require_columns(
+        products, ["product_id", "product_name", "department_id"],
+        "DEMO_SYNTHETIC_products.csv",
+    )
+    require_columns(departments, ["department_id", "department"], "instacart_departments_real.csv")
+
+    x_product_columns = [column for column in x_frame.columns if column != "user_id"]
+    y_product_columns = [column for column in y_frame.columns if column != "user_id"]
+    if x_product_columns != y_product_columns:
+        raise ValueError("The product columns in synthetic X and Y do not match in the same order.")
+
+    if not np.array_equal(x_frame["user_id"].to_numpy(), y_frame["user_id"].to_numpy()):
+        raise ValueError("Customer IDs/order differ between synthetic X and Y files.")
+
+    product_ids = np.arange(1, len(x_product_columns) + 1, dtype=np.int32)
+    if len(products) != len(product_ids):
         raise ValueError(
-            f"Only {len(eligible_users)} users have both prior and train orders; "
-            f"at least {N_CUSTOMERS} are required."
+            f"Expected metadata for {len(product_ids)} products, found {len(products)}."
         )
-    rng = np.random.RandomState(RANDOM_STATE)
-    selected_users = rng.choice(eligible_users, size=N_CUSTOMERS, replace=False)
-    selected_user_set = set(map(int, selected_users))
-    selected_train_orders = train_orders[train_orders["user_id"].isin(selected_user_set)].copy()
-    user_to_row = {int(user_id): row for row, user_id in enumerate(selected_users)}
-    
-    selected_prior_order_rows = orders[
-        (orders["eval_set"] == "prior") & (orders["user_id"].isin(selected_user_set))
-    ][["order_id", "user_id"]].copy()
-    prior_order_ids = set(map(int, selected_prior_order_rows["order_id"].unique()))
-    train_order_ids = set(map(int, selected_train_orders["order_id"].unique()))
 
-    print(f"Eligible customers: {len(eligible_users):,}")
-    print(f"Selected customers: {len(selected_users):,}")
-    print("Reading selected prior order lines in chunks ...")
-    prior_lines = read_selected_order_lines(data_dir / "order_products__prior.csv", prior_order_ids)
-    if prior_lines.empty:
-        raise ValueError("No prior purchase lines found for the selected customers.")
-    
-    order_to_user = selected_prior_order_rows.set_index("order_id")["user_id"].to_dict()
-    prior_lines["user_id"] = prior_lines["order_id"].map(order_to_user).astype("int32")
+    X = x_frame[x_product_columns].to_numpy(dtype=np.float64)
+    Y = y_frame[y_product_columns].to_numpy(dtype=np.float64)
+    users = x_frame["user_id"].to_numpy(dtype=np.int32)
 
-    # Product selection is based only on prior purchases of the selected users.
-    product_frequency = (
-        prior_lines.groupby("product_id").size().rename("purchase_line_count").reset_index()
-    )
-    product_frequency = product_frequency.sort_values(
-        ["purchase_line_count", "product_id"], ascending=[False, True]
-    )
-    selected_product_ids = product_frequency.head(N_PRODUCTS)["product_id"].to_numpy(dtype=np.int32)
-    if len(selected_product_ids) != N_PRODUCTS:
-        raise ValueError(f"Only {len(selected_product_ids)} distinct products found; {N_PRODUCTS} required.")
-    
-    product_to_col = {int(product_id): col for col, product_id in enumerate(selected_product_ids)}
-    X = np.zeros((N_CUSTOMERS, N_PRODUCTS), dtype=np.float64)
-    prior_selected = prior_lines[prior_lines["product_id"].isin(product_to_col)].copy()
-    row_indices = prior_selected["user_id"].map(user_to_row).to_numpy(dtype=np.int64)
-    col_indices = prior_selected["product_id"].map(product_to_col).to_numpy(dtype=np.int64)
-    X[row_indices, col_indices] = 1.0
-    
-    print("Reading selected train order lines for evaluation only ...")
-    train_lines = read_selected_order_lines(data_dir / "order_products__train.csv", train_order_ids)
-    train_order_to_user = selected_train_orders.set_index("order_id")["user_id"].to_dict()
-    if not train_lines.empty:
-        train_lines["user_id"] = train_lines["order_id"].map(train_order_to_user).astype("int32")
-        train_lines = train_lines[train_lines["product_id"].isin(product_to_col)].copy()
-    
-    Y = np.zeros((N_CUSTOMERS, N_PRODUCTS), dtype=np.float64)
-    if not train_lines.empty:
-        y_rows = train_lines["user_id"].map(user_to_row).to_numpy(dtype=np.int64)
-        y_cols = train_lines["product_id"].map(product_to_col).to_numpy(dtype=np.int64)
-        Y[y_rows, y_cols] = 1.0
-    
-    products = pd.read_csv(data_dir / "products.csv")
-    departments = pd.read_csv(data_dir / "departments.csv")
-    product_meta = product_metadata_table(selected_product_ids, products, departments)
-    
-    save_csv(product_frequency.head(N_PRODUCTS), results_dir / "selected_top_200_products_by_prior_frequency.csv")
-    save_csv(pd.DataFrame({"user_id": selected_users}), results_dir / "selected_customers.csv")
-    save_csv(pd.DataFrame(X, columns=[str(x) for x in selected_product_ids]), processed_dir / "X_prior_matrix.csv")
-    save_csv(pd.DataFrame(Y, columns=[str(x) for x in selected_product_ids]), processed_dir / "Y_next_order_matrix.csv")
-    
+    # Product columns product_001 ... product_200 correspond to product_id 1 ... 200.
+    products = products.copy()
+    products = products.drop(columns=["department"], errors="ignore")
+    product_meta = product_metadata_table(product_ids, products, departments)
+
+    save_csv(product_meta, results_dir / "selected_product_metadata.csv")
+    save_csv(pd.DataFrame({"user_id": users}), results_dir / "selected_customers.csv")
+    save_csv(pd.DataFrame(X, columns=[str(x) for x in product_ids]), processed_dir / "X_prior_matrix.csv")
+    save_csv(pd.DataFrame(Y, columns=[str(x) for x in product_ids]), processed_dir / "Y_next_order_matrix.csv")
+
     prep_summary = pd.DataFrame([
-        {"item": "eligible_customers", "value": len(eligible_users)},
-        {"item": "selected_customers", "value": len(selected_users)},
-        {"item": "selected_prior_order_count", "value": len(prior_order_ids)},
-        {"item": "selected_prior_purchase_lines", "value": len(prior_lines)},
-        {"item": "selected_distinct_products", "value": len(selected_product_ids)},
-        {"item": "selected_train_order_count", "value": len(train_order_ids)},
-        {"item": "selected_next_order_lines_in_top_200", "value": len(train_lines)},
-        {"item": "customers_with_at_least_one_next_order_item_in_top_200", "value": int((Y.sum(axis=1) > 0).sum())},
+        {"item": "data_source", "value": "instructor-provided synthetic practice dataset"},
+        {"item": "selected_customers", "value": X.shape[0]},
+        {"item": "selected_products", "value": X.shape[1]},
+        {"item": "prior_matrix_purchase_entries", "value": int(X.sum())},
+        {"item": "next_order_matrix_purchase_entries", "value": int(Y.sum())},
+        {"item": "customers_with_at_least_one_next_order_item", "value": int((Y.sum(axis=1) > 0).sum())},
     ])
     save_csv(prep_summary, results_dir / "data_preparation_summary.csv")
-    return X, Y, selected_users, selected_product_ids, product_meta, "real"
+    return X, Y, users, product_ids, product_meta, "synthetic"
+
 
 # ---------------------------------------------------------------------------
 # Analysis: matrix, covariance, correlation and PCA
@@ -655,8 +596,8 @@ def sales_opportunity_analysis(
 # ---------------------------------------------------------------------------
 def run_project(data_dir: Path, project_root: Path) -> None:
     results_dir, figures_dir, processed_dir = make_output_dirs(project_root)
-    print_section("DATA LOADING (REAL INSTACART DATA)")
-    X, Y, users, product_ids, product_meta, _ = load_real_instacart(
+    print_section("DATA LOADING (INSTRUCTOR-PROVIDED SYNTHETIC DATA)")
+    X, Y, users, product_ids, product_meta, _ = load_instructor_dataset(
         data_dir, results_dir, processed_dir
     )
     if X.ndim != 2 or X.shape != Y.shape:
@@ -729,7 +670,7 @@ def run_project(data_dir: Path, project_root: Path) -> None:
 def main(data_dir: Path | str | None = None,
          project_root: Path | str | None = None) -> None:
     """
-    Run the project with the original Instacart dataset.
+    Run the project with the instructor-provided practice dataset.
 
     In Jupyter, call:
         main(data_dir="/path/to/data/raw",
@@ -738,7 +679,7 @@ def main(data_dir: Path | str | None = None,
     If no paths are supplied, the project folder is the directory containing
     this Python file and the dataset is expected in its data/raw/ subfolder.
     """
-    root = Path(project_root).expanduser().resolve() if project_root else Path(__file__).resolve().parent
+    root = Path(project_root).expanduser().resolve() if project_root else (Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd().resolve())
     input_dir = Path(data_dir).expanduser().resolve() if data_dir else root / "data" / "raw"
 
     try:
@@ -746,7 +687,7 @@ def main(data_dir: Path | str | None = None,
     except Exception as exc:
         print(f"\\nERROR: {exc}", file=sys.stderr)
         print(
-            "Check that the original Instacart CSV files exist in data/raw/ "
+            "Check that the instructor-provided CSV files exist in data/raw/ "
             "or pass the correct data_dir.",
             file=sys.stderr,
         )
