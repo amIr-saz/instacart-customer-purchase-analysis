@@ -1,0 +1,60 @@
+X shape: (1000, 200)
+Y shape: (1000, 200)
+
+Matrix dimensions:
+X: 1000 x 200
+Xc: 1000 x 200
+C (covariance): 200 x 200
+U (reduced SVD): 1000 x 200
+Sigma (reduced SVD): 200 x 200
+Vt (reduced SVD): 200 x 200
+W_5 (PCA loadings): 200 x 5
+T_5 (PCA scores): 1000 x 5
+W_10 (PCA loadings): 200 x 10
+T_10 (PCA scores): 1000 x 10
+W_20 (PCA loadings): 200 x 20
+T_20 (PCA scores): 1000 x 20
+U_5: 1000 x 5
+Sigma_5: 5 x 5
+Vt_5: 5 x 200
+X_hat_5: 1000 x 200
+U_10: 1000 x 10
+Sigma_10: 10 x 10
+Vt_10: 10 x 200
+X_hat_10: 1000 x 200
+U_20: 1000 x 20
+Sigma_20: 20 x 20
+Vt_20: 20 x 200
+X_hat_20: 1000 x 200
+U_40: 1000 x 40
+Sigma_40: 40 x 40
+Vt_40: 40 x 200
+X_hat_40: 1000 x 200
+B (customer x department): 1000 x 12
+
+PCA components for >=90% explained variance: 149
+Explained variance by first 2 components: 5.71%
+Mean next-order selected-product count: 18.6030
+Customers with >=1 new product in next order: 1000
+SVD-PCA eigenvalue link max abs difference: 2.554e-15
+
+Recommendation Precision@5 comparison:
+             method    k  precision_at_5
+            SVD k=5  5.0          0.1056
+           SVD k=10 10.0          0.0998
+           SVD k=20 20.0          0.0942
+           SVD k=40 40.0          0.0862
+Popularity baseline  NaN          0.0834
+Top-3 opportunity departments per PCA k:
+ pca_k department  potential_customers
+     5    produce                  125
+     5     snacks                  124
+     5 dairy eggs                  119
+    10    produce                  159
+    10 dairy eggs                  125
+    10     snacks                  118
+    20    produce                  150
+    20 dairy eggs                  123
+    20     snacks                  117
+
+All detailed tables are in outputs/results/, figures in outputs/figures/.

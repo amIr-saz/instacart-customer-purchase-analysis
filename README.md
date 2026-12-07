@@ -1,71 +1,82 @@
 # Instacart Customer Purchase Analysis
 
-Linear Algebra practical project using manually implemented PCA, SVD, customer similarity, product recommendations and department-level sales opportunity analysis.
+Linear Algebra practical project — **Discovering customer purchase patterns and identifying
+sales opportunities using PCA and SVD**.
 
-## Requirements
+The full pipeline is implemented with **NumPy / Pandas / Matplotlib only**. All core PCA math
+(centering, covariance matrix, eigendecomposition with `np.linalg.eigh`, sorting eigenvectors,
+component selection, dimensionality reduction) is implemented manually — no ready-made PCA,
+no recommender library, no machine-learning framework.
 
-- Python 3.10+
-- NumPy
-- Pandas
-- Matplotlib
+> **Data note:** the repository ships with the *instructor-provided synthetic practice dataset*
+> (`DEMO_SYNTHETIC_*` matrices). Results are therefore **not** real Instacart findings and must
+> not be presented as real transaction analysis. The real Kaggle CSVs can be dropped in later
+> with the same pipeline.
 
-Install dependencies:
+## Dataset (in `data/`)
+
+| File | Content |
+| --- | --- |
+| `DEMO_SYNTHETIC_X_prior.csv` | Training purchase matrix: 1,000 customers × 200 products (`user_id`, `product_001` … `product_200`) |
+| `DEMO_SYNTHETIC_Y_next_order.csv` | Next-order matrix for evaluation (same columns) |
+| `DEMO_SYNTHETIC_products.csv` | `product_id`, `product_name`, `department_id` |
+| `instacart_departments_real.csv` | Real Instacart department list (21 departments) |
+| `instacart_aisles_real.csv` | Real Instacart aisle list (134 aisles) |
+
+Column `product_001` … `product_200` corresponds to `product_id` 1 … 200.
+
+## How to run
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
+python main.py            # data is expected in ./data
+python main.py --data-dir /path/to/csv_folder   # alternative location
 ```
 
-## Run with the synthetic practice package
+Everything runs in order in the terminal (GUI/web is not required by the assignment).
+Random seed is fixed (`RANDOM_STATE = 42`), so every run reproduces identical results.
 
-Extract `instacart_metadata_and_practice_dataset.zip` into `data/demo/`, then run:
+## Pipeline (the 8 assignment steps)
 
-```bash
-python main.py --mode demo
-```
-
-**Important:** this mode uses synthetic matrices for testing the code. Its results are not real Instacart findings and must not be presented as real transaction analysis.
-
-## Run with the original Instacart data
-
-Download the six CSV files from:
-
-https://www.kaggle.com/competitions/instacart-market-basket-analysis/data
-
-Place them in `data/raw/`:
-
-- `orders.csv`
-- `order_products__prior.csv`
-- `order_products__train.csv`
-- `products.csv`
-- `departments.csv`
-- `aisles.csv`
-
-Then run:
-
-```bash
-python main.py --mode real
-```
-
-The script selects 1,000 customers with prior and train orders using seed 42. It selects the 200 most frequent products using only prior purchases from those customers. The train-order products are held out for evaluation.
+| Step | What the code does | Key output |
+| --- | --- | --- |
+| 1. Data preparation | Read & validate the five CSVs, check columns/rows/binary values | `data_preparation_summary.csv` |
+| 2. Customer–product matrix | `X: 1000 × 200` binary matrix; zero %, top products, avg variety | `matrix_summary.csv`, `product_purchase_summary.csv` |
+| 3. Covariance & correlation | `Xc = X - mean`, `C = (Xc.T @ Xc) / 999`, correlation matrix, verified against `np.cov` | `covariance_matrix.csv`, `correlation_matrix.csv`, `top_5_positive_correlations.csv`, `covariance_manual_vs_numpy_check.csv` |
+| 4. PCA (manual) | `np.linalg.eigh(C)`, sort eigenvalues, explained/cumulative variance, k for ≥90%, project with k = 5/10/20, 2-D scatter | `pca_eigenvalues_and_explained_variance.csv`, `pca_loadings_W_k*.csv`, `pca_scores_k*.csv`, `pca_cumulative_variance.png`, `pca_customers_2d.png` |
+| 5. SVD & low-rank approximation | `np.linalg.svd(X)`, `X_hat = Uk @ Sk @ Vtk` for k = 5/10/20/40, relative Frobenius error, SVD↔PCA eigenvalue link `s²/(n−1)` on **centered** data | `svd_reconstruction_errors.csv`, `svd_reconstructed_matrix_k20.csv`, `pca_svd_eigenvalue_comparison.csv`, `svd_reconstruction_error.png` |
+| 6. Recommender | Rank unpurchased products by `X_hat` scores (purchased items masked to `−inf`), top-5 per customer, 10 sample customers × k = 10/20/40 | `recommendations_svd_k*_detail.csv`, `10_sample_customers_svd_recommendations_all_k.csv` |
+| 7. Sales opportunities | Department matrix `B`, 20 nearest neighbors in PCA space (Euclidean distance, self excluded), potential customers (non-buyer with ≥70% similar-buyer neighbors), top-3 departments per k | `sales_opportunity_department_statistics_all_pca_k.csv`, `sales_opportunity_top3_sensitivity.csv`, `potential_customer_examples_all_pca_k.csv`, `sales_opportunity_potential_customers.png` |
+| 8. Evaluation | Precision@5 vs next order (fixed denominator 5), popularity baseline comparison, next-order purchase rate of potential vs other non-buyers, sensitivity to PCA k | `recommendation_precision_comparison.csv`, `run_summary.txt` |
 
 ## Outputs
 
-- `outputs/results/`: CSV matrices, PCA eigenvalue tables, correlations, recommendations, reconstruction errors, customer-neighbor indices, department opportunity tables and evaluation metrics.
-- `outputs/figures/`: PCA cumulative variance, PCA 2D projection, SVD reconstruction error and department opportunity plots.
-- `data/processed/`: customer-product and next-order matrices.
+- `outputs/results/` — CSV tables (covariance/correlation, PCA eigenvalues & loadings & scores,
+  SVD reconstruction errors, recommendation lists and precision, department opportunity statistics…)
+- `outputs/figures/` — the four required charts (cumulative variance, PCA 2-D projection,
+  SVD reconstruction error, sales opportunities)
+- `data/processed/` — `customer_product_matrix_X.csv`, `next_order_matrix_Y.csv`,
+  `department_matrix_B.csv`
+- `outputs/run_summary.txt` — all matrix dimensions per step + headline metrics
+
+## Headline results (instructor synthetic data)
+
+- X is 77.42% zeros; average 45.2 distinct products per customer.
+- Manual covariance matches `np.cov` to 2.8e-17; SVD↔PCA eigenvalue link matches to 2.6e-15.
+- 149 components are needed for ≥90% variance (synthetic data has no strong latent structure —
+  variance is spread almost evenly).
+- Precision@5: SVD k=5 → **0.106**, k=10 → 0.100, k=20 → 0.094, k=40 → 0.086 vs
+  popularity baseline → 0.083. SVD beats the baseline at every k; the smallest k wins here,
+  so lower reconstruction error did **not** mean better recommendations.
+- Top-3 opportunity departments: `produce`, `dairy eggs`, `snacks` (stable across k = 5/10/20).
 
 ## Method notes
 
-- The customer-product matrix is binary: repeated purchases remain 1.
-- Covariance uses the sample denominator `n - 1`.
-- PCA is implemented using `numpy.linalg.eigh` on the covariance matrix.
-- SVD is implemented using `numpy.linalg.svd` and truncated low-rank reconstruction.
-- Recommendation scores are reconstructed matrix values, not calibrated probabilities.
+- The customer-product matrix is binary: repeated purchases stay 1.
+- Covariance uses the sample denominator `n − 1 = 999`.
+- Recommendation scores are reconstructed matrix values, **not** calibrated purchase probabilities.
 - Precision@5 uses a fixed denominator of 5 for every customer, as specified in the assignment.
-- Department opportunity is a heuristic based on the 20 nearest PCA-space customers and a 70% neighbor-purchase threshold; it does not prove a customer will purchase.
-
-## Git workflow
-
-Work on `develop`, commit each meaningful completed stage, run the full script and inspect outputs before merging `develop` into `main`.
+- Next-order data (`Y`) is never used for product selection, PCA/SVD computation or recommendation
+  generation — only for evaluation.
+- Department opportunity is a heuristic (20 PCA-space neighbors, 70% threshold); identifying a
+  potential customer does not guarantee a future purchase.
