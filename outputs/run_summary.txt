@@ -36,7 +36,7 @@ PCA components for >=90% explained variance: 149
 Explained variance by first 2 components: 5.71%
 Mean next-order selected-product count: 18.6030
 Customers with >=1 new product in next order: 1000
-SVD-PCA eigenvalue link max abs difference: 2.554e-15
+SVD-PCA eigenvalue link max abs difference: 2.665e-15
 
 Recommendation Precision@5 comparison:
              method    k  precision_at_5

@@ -21,7 +21,7 @@ no recommender library, no machine-learning framework.
 | `DEMO_SYNTHETIC_Y_next_order.csv` | Next-order matrix for evaluation (same columns) |
 | `DEMO_SYNTHETIC_products.csv` | `product_id`, `product_name`, `department_id` |
 | `instacart_departments_real.csv` | Real Instacart department list (21 departments) |
-| `instacart_aisles_real.csv` | Real Instacart aisle list (134 aisles) |
+| `instacart_aisles_real.csv` | Real Instacart aisle list (134 aisles) — metadata only, **not used** by the pipeline (the synthetic products file has no `aisle_id`) |
 
 Column `product_001` … `product_200` corresponds to `product_id` 1 … 200.
 
@@ -40,24 +40,24 @@ Random seed is fixed (`RANDOM_STATE = 42`), so every run reproduces identical re
 
 | Step | What the code does | Key output |
 | --- | --- | --- |
-| 1. Data preparation | Read & validate the five CSVs, check columns/rows/binary values | `data_preparation_summary.csv` |
+| 1. Data preparation | Read & validate the CSVs, check columns/rows/binary values | `data_preparation_summary.csv` |
 | 2. Customer–product matrix | `X: 1000 × 200` binary matrix; zero %, top products, avg variety | `matrix_summary.csv`, `product_purchase_summary.csv` |
 | 3. Covariance & correlation | `Xc = X - mean`, `C = (Xc.T @ Xc) / 999`, correlation matrix, verified against `np.cov` | `covariance_matrix.csv`, `correlation_matrix.csv`, `top_5_positive_correlations.csv`, `covariance_manual_vs_numpy_check.csv` |
-| 4. PCA (manual) | `np.linalg.eigh(C)`, sort eigenvalues, explained/cumulative variance, k for ≥90%, project with k = 5/10/20, 2-D scatter | `pca_eigenvalues_and_explained_variance.csv`, `pca_loadings_W_k*.csv`, `pca_scores_k*.csv`, `pca_cumulative_variance.png`, `pca_customers_2d.png` |
-| 5. SVD & low-rank approximation | `np.linalg.svd(X)`, `X_hat = Uk @ Sk @ Vtk` for k = 5/10/20/40, relative Frobenius error, SVD↔PCA eigenvalue link `s²/(n−1)` on **centered** data | `svd_reconstruction_errors.csv`, `svd_reconstructed_matrix_k20.csv`, `pca_svd_eigenvalue_comparison.csv`, `svd_reconstruction_error.png` |
-| 6. Recommender | Rank unpurchased products by `X_hat` scores (purchased items masked to `−inf`), top-5 per customer, 10 sample customers × k = 10/20/40 | `recommendations_svd_k*_detail.csv`, `10_sample_customers_svd_recommendations_all_k.csv` |
-| 7. Sales opportunities | Department matrix `B`, 20 nearest neighbors in PCA space (Euclidean distance, self excluded), potential customers (non-buyer with ≥70% similar-buyer neighbors), top-3 departments per k | `sales_opportunity_department_statistics_all_pca_k.csv`, `sales_opportunity_top3_sensitivity.csv`, `potential_customer_examples_all_pca_k.csv`, `sales_opportunity_potential_customers.png` |
-| 8. Evaluation | Precision@5 vs next order (fixed denominator 5), popularity baseline comparison, next-order purchase rate of potential vs other non-buyers, sensitivity to PCA k | `recommendation_precision_comparison.csv`, `run_summary.txt` |
+| 4. PCA (manual) | `np.linalg.eigh(C)`, sort eigenvalues, explained/cumulative variance, k for ≥90%, project with k = 5/10/20, 2-D scatter | `pca_eigenvalues_and_explained_variance.csv`, `pca_loadings_W_k*.csv`, `pca_scores_k*.csv`, `top_pca_product_loadings.csv`, `pca_cumulative_variance.png`, `pca_customers_2d.png` |
+| 5. SVD & low-rank approximation | `np.linalg.svd(X)`, `X_hat = Uk @ Sk @ Vtk` for k = 5/10/20/40, relative Frobenius error, SVD↔PCA eigenvalue link `s²/(n−1)` on **centered** data | `svd_reconstruction_errors.csv`, `svd_reconstructed_matrix_k20.csv`, `pca_svd_eigenvalue_comparison.csv` |
+| 6. Recommender | Rank unpurchased products by `X_hat` scores (purchased items masked to `−inf`), top-5 per customer, 10 sample customers × k = 10/20/40 | `10_sample_customers_svd_recommendations_all_k.csv` |
+| 7. Sales opportunities | Department matrix `B`, 20 nearest neighbors in PCA space (Euclidean distance, self excluded), potential customers (non-buyer with ≥70% similar-buyer neighbors), top-3 departments per k | `sales_opportunity_department_statistics_all_pca_k.csv`, `sales_opportunity_top3_sensitivity.csv`, `potential_customer_examples.csv`, `sales_opportunity_potential_customers.png` |
+| 8. Evaluation | Precision@5 vs next order (fixed denominator 5), popularity baseline comparison, next-order purchase rate of potential vs other non-buyers, sensitivity to PCA k | `recommendation_precision_comparison.csv` |
 
 ## Outputs
 
-- `outputs/results/` — CSV tables (covariance/correlation, PCA eigenvalues & loadings & scores,
-  SVD reconstruction errors, recommendation lists and precision, department opportunity statistics…)
-- `outputs/figures/` — the four required charts (cumulative variance, PCA 2-D projection,
-  SVD reconstruction error, sales opportunities)
-- `data/processed/` — `customer_product_matrix_X.csv`, `next_order_matrix_Y.csv`,
-  `department_matrix_B.csv`
-- `outputs/run_summary.txt` — all matrix dimensions per step + headline metrics
+- `outputs/results/` — the assignment tables (covariance/correlation, PCA eigenvalues & loadings &
+  scores, SVD reconstruction errors and the k=20 approximation, the 10-sample-customer
+  recommendation lists, recommendation precision, department opportunity statistics)
+- `outputs/figures/` — the three required charts (cumulative variance, PCA 2-D projection,
+  sales opportunities)
+- `data/processed/` — `customer_product_matrix_X.csv`
+- the console prints the matrix dimensions of every step as it runs
 
 ## Headline results (instructor synthetic data)
 

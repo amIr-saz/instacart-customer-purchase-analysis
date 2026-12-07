@@ -1,0 +1,10 @@
+pca_k,rank,department,potential_customers
+5,1,produce,125
+5,2,snacks,124
+5,3,dairy eggs,119
+10,1,produce,159
+10,2,dairy eggs,125
+10,3,snacks,118
+20,1,produce,150
+20,2,dairy eggs,123
+20,3,snacks,117

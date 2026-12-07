@@ -1,0 +1,4 @@
+metric,value
+max_absolute_difference_manual_vs_np_cov,2.7755575615628914e-17
+manual_method,C = (Xc.T @ Xc) / (n - 1)
+numpy_method,"np.cov(X, rowvar=False, ddof=1)"

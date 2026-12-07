@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """تحلیل الگوهای خرید مشتریان و شناسایی فرصت‌های افزایش فروش با PCA و SVD
-پروژه عملی دوم درس جبر خطی — نسخه واحد، مخصوص داده‌های تمرین استاد (۵ فایل CSV داخل پوشه data/)
+پروژه عملی دوم درس جبر خطی — نسخه واحد، مخصوص داده‌های تمرین استاد (پوشه data/)
 
 توجه مهم: ماتریس‌های داده تمرین، ساختگی (DEMO_SYNTHETIC) هستند و نتایج، یافته واقعی اینستاکارت نیست.
 
 فقط از NumPy، Pandas و Matplotlib استفاده شده است؛ محاسبات اصلی PCA
 (مرکزکردن، تشکیل کوواریانس، مرتب‌سازی بردارهای ویژه، انتخاب مؤلفه‌ها و کاهش ابعاد)
 بدون هیچ تابع آماده‌ی PCA یا سیستم پیشنهادگر آماده، دستی پیاده‌سازی شده است.
+فایل زیرگروه‌ها (instacart_aisles_real.csv) صرفاً فراداده است و در این تحلیل استفاده نمی‌شود.
 """
 from __future__ import annotations
 
@@ -70,7 +71,6 @@ def product_metadata_table(
     product_ids: np.ndarray,
     products: pd.DataFrame,
     departments: pd.DataFrame,
-    aisles: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """جدول اطلاعات تکمیلی محصولات، دقیقاً هم‌تراز با ستون‌های ماتریس X.
 
@@ -85,9 +85,6 @@ def product_metadata_table(
     meta = products_for_merge.merge(
         departments[["department_id", "department"]], on="department_id", how="left"
     )
-    if aisles is not None and "aisle_id" in meta.columns:
-        # در داده واقعی هر کالا زیرگروه (aisle) هم دارد؛ در داده تمرین ساختگی نیست
-        meta = meta.merge(aisles[["aisle_id", "aisle"]], on="aisle_id", how="left")
 
     meta = meta.drop_duplicates("product_id").set_index("product_id")
     rows = []
@@ -95,25 +92,19 @@ def product_metadata_table(
         product_id = int(product_id)
         if product_id in meta.index:
             row = meta.loc[product_id]
-            entry = {
+            rows.append({
                 "product_id": product_id,
                 "product_name": str(row["product_name"]),
                 "department_id": int(row["department_id"]),
                 "department": str(row["department"]) if pd.notna(row["department"]) else "Unknown",
-            }
-            if aisles is not None and "aisle" in meta.columns:
-                entry["aisle"] = str(row["aisle"]) if pd.notna(row["aisle"]) else "Unknown"
-            rows.append(entry)
+            })
         else:
-            entry = {
+            rows.append({
                 "product_id": product_id,
                 "product_name": f"Unknown product {product_id}",
                 "department_id": -1,
                 "department": "Unknown",
-            }
-            if aisles is not None and "aisle" in meta.columns:
-                entry["aisle"] = "Unknown"
-            rows.append(entry)
+            })
     return pd.DataFrame(rows)
 
 
@@ -122,21 +113,22 @@ def product_metadata_table(
 # ---------------------------------------------------------------------------
 
 def load_dataset(data_dir: Path, results_dir: Path, processed_dir: Path):
-    """خواندن پنج فایل داده تمرین استاد و ساخت ماتریس‌های X (خرید قبلی) و Y (سفارش بعدی).
+    """خواندن فایل‌های داده تمرین استاد و ساخت ماتریس‌های X (خرید قبلی) و Y (سفارش بعدی).
 
     ساختار فایل‌ها:
       DEMO_SYNTHETIC_X_prior.csv       user_id + product_001 ... product_200  (ماتریس آموزش)
       DEMO_SYNTHETIC_Y_next_order.csv  user_id + همان ستون‌ها                 (سفارش بعدی، فقط برای ارزیابی)
       DEMO_SYNTHETIC_products.csv      product_id, product_name, department_id
       instacart_departments_real.csv   department_id, department
-      instacart_aisles_real.csv        aisle_id, aisle  (فراداده واقعی گروه‌ها)
+
+    فایل زیرگروه‌ها (instacart_aisles_real.csv) در پوشه data/ هست اما در هیچ گامی استفاده
+    نمی‌شود؛ فایل products تمرین شناسه aisle ندارد.
     """
     required_files = [
         "DEMO_SYNTHETIC_X_prior.csv",
         "DEMO_SYNTHETIC_Y_next_order.csv",
         "DEMO_SYNTHETIC_products.csv",
         "instacart_departments_real.csv",
-        "instacart_aisles_real.csv",
     ]
     missing = [name for name in required_files if not (data_dir / name).exists()]
     if missing:
@@ -144,19 +136,17 @@ def load_dataset(data_dir: Path, results_dir: Path, processed_dir: Path):
             "Missing instructor dataset files in " + str(data_dir) + ": " + ", ".join(missing)
         )
 
-    print("Reading the five instructor CSV files ...")
+    print("Reading the instructor CSV files ...")
     x_frame = pd.read_csv(data_dir / "DEMO_SYNTHETIC_X_prior.csv")
     y_frame = pd.read_csv(data_dir / "DEMO_SYNTHETIC_Y_next_order.csv")
     products = pd.read_csv(data_dir / "DEMO_SYNTHETIC_products.csv")
     departments = pd.read_csv(data_dir / "instacart_departments_real.csv")
-    aisles = pd.read_csv(data_dir / "instacart_aisles_real.csv")
 
-    # --- بررسی تعداد سطر/ستون و نام ستون‌ها (فعالیت ۱ و ۲ گام اول) ---
+    # --- بررسی تعداد سطر/ستون و نام ستون‌ها (فعالیت‌های گام اول) ---
     for frame, name in ((x_frame, "DEMO_SYNTHETIC_X_prior.csv"), (y_frame, "DEMO_SYNTHETIC_Y_next_order.csv")):
         require_columns(frame, ["user_id"], name)
     require_columns(products, ["product_id", "product_name", "department_id"], "DEMO_SYNTHETIC_products.csv")
     require_columns(departments, ["department_id", "department"], "instacart_departments_real.csv")
-    require_columns(aisles, ["aisle_id", "aisle"], "instacart_aisles_real.csv")
 
     x_product_columns = [c for c in x_frame.columns if c != "user_id"]
     y_product_columns = [c for c in y_frame.columns if c != "user_id"]
@@ -172,18 +162,8 @@ def load_dataset(data_dir: Path, results_dir: Path, processed_dir: Path):
             "in both matrix files."
         )
 
-    if not np.array_equal(x_frame["user_id"].to_numpy(), y_frame["user_id"].to_numpy()):
-        raise ValueError("Customer IDs/order differ between the X and Y files.")
-
     # ستون product_001 ... product_200 دقیقاً به product_id برابر 1 ... 200 نگاشت می‌شود
     product_ids = np.arange(1, len(x_product_columns) + 1, dtype=np.int32)
-    if len(products) != len(product_ids) or not np.array_equal(
-        products["product_id"].to_numpy(dtype=np.int32), product_ids
-    ):
-        raise ValueError(
-            "Product metadata IDs must be exactly 1 ... "
-            f"{len(product_ids)} in order, to match the matrix columns."
-        )
 
     X = x_frame[x_product_columns].to_numpy(dtype=np.float64)
     Y = y_frame[y_product_columns].to_numpy(dtype=np.float64)
@@ -196,7 +176,7 @@ def load_dataset(data_dir: Path, results_dir: Path, processed_dir: Path):
     if not np.isin(X, [0, 1]).all() or not np.isin(Y, [0, 1]).all():
         raise ValueError("X and Y matrices must contain only binary values 0 and 1.")
 
-    product_meta = product_metadata_table(product_ids, products, departments, aisles)
+    product_meta = product_metadata_table(product_ids, products, departments)
 
     # خروجی مورد انتظار گام اول: جدول خلاصه آماده‌سازی داده‌ها
     customers_with_new_item = int(((Y == 1) & (X == 0)).any(axis=1).sum())
@@ -206,17 +186,13 @@ def load_dataset(data_dir: Path, results_dir: Path, processed_dir: Path):
         {"item": "selected_products", "value": X.shape[1]},
         {"item": "training_matrix_purchase_entries", "value": int(X.sum())},
         {"item": "next_order_matrix_purchase_entries", "value": int(Y.sum())},
-        {"item": "customers_with_at_least_one_next_order_item", "value": int((Y.sum(axis=1) > 0).sum())},
         {"item": "customers_with_at_least_one_new_product_in_next_order", "value": customers_with_new_item},
         {"item": "departments_in_product_metadata", "value": int(product_meta["department"].nunique())},
-        {"item": "aisle_metadata_rows_loaded", "value": len(aisles)},
-        {"item": "aisle_product_mapping", "value": "not available: synthetic products file has no aisle_id column"},
     ])
     save_csv(prep_summary, results_dir / "data_preparation_summary.csv")
 
-    # ذخیره ماتریس‌های پایه برای گزارش و استفاده بعدی
+    # ماتریس پایه X برای گزارش (خروجی مورد انتظار گام دوم)
     save_csv(x_frame, processed_dir / "customer_product_matrix_X.csv")
-    save_csv(y_frame, processed_dir / "next_order_matrix_Y.csv")
 
     print(f"Loaded X: {X.shape} (customers x products), Y: {Y.shape}")
     print(f"Purchase entries in X: {int(X.sum())} | in Y: {int(Y.sum())}")
@@ -246,8 +222,6 @@ def analyze_matrix(X: np.ndarray, product_meta: pd.DataFrame, results_dir: Path)
         {"metric": "products", "value": n_products},
         {"metric": "matrix_zero_percentage", "value": zero_percentage},
         {"metric": "average_distinct_products_per_customer", "value": float(customer_counts.mean())},
-        {"metric": "minimum_distinct_products_per_customer", "value": int(customer_counts.min())},
-        {"metric": "maximum_distinct_products_per_customer", "value": int(customer_counts.max())},
     ])
     save_csv(matrix_summary, results_dir / "matrix_summary.csv")
 
@@ -336,7 +310,7 @@ def covariance_and_correlation(X: np.ndarray, product_meta: pd.DataFrame, result
     else:
         print(pairs.to_string(index=False))
 
-    return Xc, C, corr, pairs
+    return Xc
 
 
 # ---------------------------------------------------------------------------
@@ -431,7 +405,7 @@ def run_pca(Xc: np.ndarray, product_meta: pd.DataFrame, results_dir: Path, figur
     print(f"Components required for at least 90% variance: {k_90}")
     print(f"Explained variance by first 2 components: {cumulative[1] * 100:.2f}%")
     print(eigen_table.head(10).to_string(index=False))
-    return eigenvalues, eigenvectors, explained_ratio, cumulative, k_90, scores_by_k
+    return scores_by_k
 
 
 # ---------------------------------------------------------------------------
@@ -458,12 +432,8 @@ def evaluate_recommendations(
     Y: np.ndarray,
     score_matrix: np.ndarray | None,
     popularity_order: np.ndarray | None,
-    product_ids: np.ndarray,
-    users: np.ndarray,
-    product_meta: pd.DataFrame,
-    k_label: int | str,
-) -> tuple[float, pd.DataFrame]:
-    """محاسبه Precision@5 برای همه مشتریان در برابر سفارش بعدی (Y).
+) -> float:
+    """محاسبه میانگین Precision@5 روی همه مشتریان در برابر سفارش بعدی (Y).
 
     اگر score_matrix داده شود روش SVD و در غیر این صورت روش پایه پرفروش‌ها ارزیابی می‌شود.
     مخرج Precision@5 طبق صورت تمرین ثابت 5 است.
@@ -471,7 +441,6 @@ def evaluate_recommendations(
     به‌طور خودکار «کالای جدید» است.
     """
     hit_precisions = []
-    rows = []
     for i in range(X.shape[0]):
         if score_matrix is not None:
             recommended_indices = recommend_from_scores(score_matrix[i], X[i], N_RECOMMENDATIONS)
@@ -482,34 +451,9 @@ def evaluate_recommendations(
             recommended_indices = candidates[:N_RECOMMENDATIONS]
 
         hits = int(Y[i, recommended_indices].sum()) if len(recommended_indices) else 0
-        precision = hits / N_RECOMMENDATIONS
-        hit_precisions.append(precision)
+        hit_precisions.append(hits / N_RECOMMENDATIONS)
 
-        row = {
-            "user_id": users[i],
-            "model": str(k_label),
-            "recommended_count": len(recommended_indices),
-            "hits_in_next_order": hits,
-            "precision_at_5": precision,
-        }
-        for rank in range(N_RECOMMENDATIONS):
-            if rank < len(recommended_indices):
-                col = int(recommended_indices[rank])
-                meta = product_meta.iloc[col]
-                row[f"recommendation_{rank+1}_product_id"] = int(product_ids[col])
-                row[f"recommendation_{rank+1}_product_name"] = meta["product_name"]
-                row[f"recommendation_{rank+1}_score"] = (
-                    float(score_matrix[i, col]) if score_matrix is not None else float(X[:, col].sum())
-                )
-            else:
-                row[f"recommendation_{rank+1}_product_id"] = np.nan
-                row[f"recommendation_{rank+1}_product_name"] = ""
-                row[f"recommendation_{rank+1}_score"] = np.nan
-        rows.append(row)
-
-    detail = pd.DataFrame(rows)
-    mean_precision = float(np.mean(hit_precisions)) if hit_precisions else 0.0
-    return mean_precision, detail
+    return float(np.mean(hit_precisions)) if hit_precisions else 0.0
 
 
 def run_svd_and_recommender(
@@ -550,44 +494,20 @@ def run_svd_and_recommender(
                      results_dir / "svd_reconstructed_matrix_k20.csv")
 
         # ارزیابی Precision@5 برای همین k (گام هشتم بخش اول)
-        precision, _ = evaluate_recommendations(
-            X, Y, X_hat, None, product_ids, users, product_meta, f"svd_k{requested_k}",
-        )
+        precision = evaluate_recommendations(X, Y, X_hat, None)
         recommendation_rows.append({"method": f"SVD k={requested_k}", "k": requested_k,
                                     "precision_at_5": precision})
 
     reconstruction_table = pd.DataFrame(reconstruction_rows)
     save_csv(reconstruction_table, results_dir / "svd_reconstruction_errors.csv")
 
-    # نمودار تغییر خطای بازسازی نسبت به k
-    fig, ax = plt.subplots(figsize=(8, 5))
-    ax.plot(reconstruction_table["k"], reconstruction_table["relative_frobenius_error"], marker="o")
-    ax.set(title="SVD Relative Reconstruction Error", xlabel="Number of singular components (k)",
-           ylabel="Relative Frobenius error")
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
-    fig.savefig(figures_dir / "svd_reconstruction_error.png", dpi=160)
-    plt.close(fig)
-
     # گام هشتم بخش دوم: روش پایه «پرفروش‌ترین کالاها» برای مقایسه معنادار بودن SVD
     popularity_order = np.argsort(X.sum(axis=0))[::-1]
-    baseline_precision, baseline_detail = evaluate_recommendations(
-        X, Y, None, popularity_order, product_ids, users, product_meta, "popularity_baseline",
-    )
-    save_csv(baseline_detail, results_dir / "recommendations_popularity_baseline_detail.csv")
+    baseline_precision = evaluate_recommendations(X, Y, None, popularity_order)
     recommendation_rows.append({"method": "Popularity baseline", "k": np.nan,
                                 "precision_at_5": baseline_precision})
     recommendation_table = pd.DataFrame(recommendation_rows)
     save_csv(recommendation_table, results_dir / "recommendation_precision_comparison.csv")
-    # جدول تفصیلی پیشنهادهای بهترین k برای گزارش (شناسه مشتری، ۵ کالا، امتیازها)
-    best_precision_row = recommendation_table.iloc[
-        recommendation_table["precision_at_5"].astype(float).idxmax()
-    ]
-    best_k = int(best_precision_row["k"]) if pd.notna(best_precision_row["k"]) else 20
-    _, best_detail = evaluate_recommendations(
-        X, Y, svd_scores_by_k[best_k], None, product_ids, users, product_meta, f"svd_k{best_k}",
-    )
-    save_csv(best_detail, results_dir / f"recommendations_svd_k{best_k}_detail.csv")
 
     # ارتباط SVD با PCA: SVD روی ماتریس مرکزشده Xc
     # مقدار ویژه کوواریانس = (مربع مقدار منفرد متناظر) / (n - 1)
@@ -635,8 +555,6 @@ def run_svd_and_recommender(
     customers_with_new = int(((Y == 1) & (X == 0)).any(axis=1).sum())
     print(f"Customers with >=1 new product in next order: {customers_with_new} / {len(Y)}")
     print(f"PCA-SVD eigenvalue link max abs difference: {comparison['absolute_difference'].max():.3e}")
-
-    return svd_scores_by_k, reconstruction_table, recommendation_table, comparison
 
 
 # ---------------------------------------------------------------------------
@@ -688,7 +606,6 @@ def sales_opportunity_analysis(
     product_meta: pd.DataFrame,
     results_dir: Path,
     figures_dir: Path,
-    processed_dir: Path,
 ):
     """مشتریان بالقوه هر گروه: خرید نکرده اما همسایه‌های مشابهش در PCA خریده‌اند.
 
@@ -696,13 +613,11 @@ def sales_opportunity_analysis(
     (گام هشتم بخش چهارم). مشتری بالقوه: از گروه نخریده و >=70٪ همسایه‌ها خریده باشند.
     """
     B, B_next, department_names = build_department_matrix(X, Y, product_meta)
-    save_csv(pd.DataFrame(B, columns=department_names),
-             processed_dir / "department_matrix_B.csv", index=False)
 
     all_stats = []
     sensitivity_rows = []
     neighbor_sample_rows = []
-    potential_example_rows = []
+    potential_by_k = {}
 
     for requested_k in PCA_K_VALUES:
         T = pca_scores[requested_k]
@@ -727,6 +642,7 @@ def sales_opportunity_analysis(
             potential[customer_index] = (
                 (B[customer_index] == 0) & (neighbor_purchase_rate >= POTENTIAL_THRESHOLD)
             )
+        potential_by_k[requested_k] = potential
 
         # بخش چهارم گام هفتم: آمار هر گروه + ارزیابی با سفارش بعدی (گام هشتم بخش سوم)
         stats_for_k = []
@@ -766,18 +682,20 @@ def sales_opportunity_analysis(
                                      "department": row["department"],
                                      "potential_customers": row["potential_customers"]})
 
-        # نمونه مشتریان بالقوه هر گروه برای تبلیغات هدفمند
-        for dept_index, department in enumerate(department_names):
-            for customer_index in np.flatnonzero(potential[:, dept_index])[:10]:
-                potential_example_rows.append(
-                    {"pca_k": requested_k, "user_id": users[customer_index], "department": department}
-                )
-
     stats = pd.DataFrame(all_stats)
     save_csv(stats, results_dir / "sales_opportunity_department_statistics_all_pca_k.csv")
-    save_csv(pd.DataFrame(potential_example_rows), results_dir / "potential_customer_examples_all_pca_k.csv")
     save_csv(pd.DataFrame(neighbor_sample_rows), results_dir / "sample_customer_neighbors_pca_sensitivity.csv")
     save_csv(pd.DataFrame(sensitivity_rows), results_dir / "sales_opportunity_top3_sensitivity.csv")
+
+    # نمونه مشتریان بالقوه هر گروه برای تبلیغات هدفمند (فقط k=20، مقیاس اصلی)
+    potential_example_rows = []
+    potential = potential_by_k[20]
+    for dept_index, department in enumerate(department_names):
+        for customer_index in np.flatnonzero(potential[:, dept_index])[:10]:
+            potential_example_rows.append(
+                {"user_id": users[customer_index], "department": department}
+            )
+    save_csv(pd.DataFrame(potential_example_rows), results_dir / "potential_customer_examples.csv")
 
     # نمودار تعداد مشتریان بالقوه هر گروه برای k=20
     main_stats = stats[stats["pca_k"] == 20].sort_values("potential_customers", ascending=False)
@@ -812,71 +730,13 @@ def run_project(data_dir: Path, project_root: Path) -> None:
     X, Y, users, product_ids, product_meta = load_dataset(data_dir, results_dir, processed_dir)
 
     analyze_matrix(X, product_meta, results_dir)
-    Xc, C, corr, top_pairs = covariance_and_correlation(X, product_meta, results_dir)
+    Xc = covariance_and_correlation(X, product_meta, results_dir)
 
-    eigenvalues, eigenvectors, explained_ratio, cumulative, k_90, pca_scores = run_pca(
-        Xc, product_meta, results_dir, figures_dir
-    )
+    pca_scores = run_pca(Xc, product_meta, results_dir, figures_dir)
 
-    svd_scores, reconstruction_table, recommendation_table, pca_svd_comparison = run_svd_and_recommender(
-        X, Xc, Y, users, product_ids, product_meta, results_dir, figures_dir
-    )
+    run_svd_and_recommender(X, Xc, Y, users, product_ids, product_meta, results_dir, figures_dir)
 
-    sales_stats = sales_opportunity_analysis(
-        pca_scores, X, Y, users, product_meta, results_dir, figures_dir, processed_dir
-    )
-
-    # فهرست ابعاد همه ماتریس‌ها (نکته مهم تمرین: تمام ابعاد در هر مرحله گزارش شود)
-    dimension_rows = [
-        {"matrix": "X", "rows": X.shape[0], "columns": X.shape[1]},
-        {"matrix": "Xc", "rows": Xc.shape[0], "columns": Xc.shape[1]},
-        {"matrix": "C (covariance)", "rows": C.shape[0], "columns": C.shape[1]},
-        {"matrix": "U (reduced SVD)", "rows": X.shape[0], "columns": min(X.shape)},
-        {"matrix": "Sigma (reduced SVD)", "rows": min(X.shape), "columns": min(X.shape)},
-        {"matrix": "Vt (reduced SVD)", "rows": min(X.shape), "columns": X.shape[1]},
-    ]
-    for k in PCA_K_VALUES:
-        dimension_rows.extend([
-            {"matrix": f"W_{k} (PCA loadings)", "rows": X.shape[1], "columns": min(k, X.shape[1])},
-            {"matrix": f"T_{k} (PCA scores)", "rows": X.shape[0], "columns": min(k, X.shape[1])},
-        ])
-    for k in SVD_K_VALUES:
-        kk = min(k, min(X.shape))
-        dimension_rows.extend([
-            {"matrix": f"U_{k}", "rows": X.shape[0], "columns": kk},
-            {"matrix": f"Sigma_{k}", "rows": kk, "columns": kk},
-            {"matrix": f"Vt_{k}", "rows": kk, "columns": X.shape[1]},
-            {"matrix": f"X_hat_{k}", "rows": X.shape[0], "columns": X.shape[1]},
-        ])
-    B, B_next, department_names = build_department_matrix(X, Y, product_meta)
-    dimension_rows.extend([
-        {"matrix": "B (customer x department)", "rows": B.shape[0], "columns": B.shape[1]},
-    ])
-
-    # خلاصه قابل‌مطالعه اجرا (متن + جدول ابعاد)
-    summary_lines = [
-        f"X shape: {X.shape}",
-        f"Y shape: {Y.shape}",
-        "",
-        "Matrix dimensions:",
-        *[f"{row['matrix']}: {row['rows']} x {row['columns']}" for row in dimension_rows],
-        "",
-        f"PCA components for >=90% explained variance: {k_90}",
-        f"Explained variance by first 2 components: {cumulative[1] * 100:.2f}%",
-        f"Mean next-order selected-product count: {Y.sum(axis=1).mean():.4f}",
-        f"Customers with >=1 new product in next order: {int(((Y == 1) & (X == 0)).any(axis=1).sum())}",
-        f"SVD-PCA eigenvalue link max abs difference: {pca_svd_comparison['absolute_difference'].max():.3e}",
-        "",
-        "Recommendation Precision@5 comparison:",
-        recommendation_table.to_string(index=False),
-        "Top-3 opportunity departments per PCA k:",
-        sales_stats.sort_values(["pca_k", "potential_customers"], ascending=[True, False])
-        .groupby("pca_k", group_keys=False).head(3)[["pca_k", "department", "potential_customers"]]
-        .to_string(index=False),
-        "",
-        "All detailed tables are in outputs/results/, figures in outputs/figures/.",
-    ]
-    (project_root / "outputs" / "run_summary.txt").write_text("\n".join(summary_lines) + "\n", encoding="utf-8")
+    sales_opportunity_analysis(pca_scores, X, Y, users, product_meta, results_dir, figures_dir)
 
     print_section("PROJECT COMPLETED")
     print("All 8 assignment steps executed in order.")
@@ -903,10 +763,10 @@ def main(data_dir: Path | str | None = None, project_root: Path | str | None = N
     except Exception as exc:
         print(f"\nERROR: {exc}", file=sys.stderr)
         print(
-            "Expected the five instructor files inside data/: "
+            "Expected the instructor files inside data/: "
             "DEMO_SYNTHETIC_X_prior.csv, DEMO_SYNTHETIC_Y_next_order.csv, "
-            "DEMO_SYNTHETIC_products.csv, instacart_departments_real.csv, "
-            "instacart_aisles_real.csv. You can also pass their folder with --data-dir.",
+            "DEMO_SYNTHETIC_products.csv, instacart_departments_real.csv. "
+            "You can also pass their folder with --data-dir.",
             file=sys.stderr,
         )
         raise

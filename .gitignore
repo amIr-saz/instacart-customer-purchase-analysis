@@ -3,20 +3,11 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
-
-# Jupyter
 .ipynb_checkpoints/
 
-# Generated outputs
-outputs/results/*
-!outputs/results/.gitkeep
+# real Instacart data (large, from Kaggle) - do not commit
+data/raw/*.csv
 
-outputs/figures/*
-!outputs/figures/.gitkeep
-
-data/processed/*
-!data/processed/.gitkeep
-
-# OS / IDE
+# OS
 .DS_Store
-.vscode/
+Thumbs.db

@@ -1,0 +1,11 @@
+item,value
+data_source,instructor-provided synthetic practice dataset
+selected_customers,1000
+selected_products,200
+training_matrix_purchase_entries,45170
+next_order_matrix_purchase_entries,18603
+customers_with_at_least_one_next_order_item,1000
+customers_with_at_least_one_new_product_in_next_order,1000
+departments_in_product_metadata,12
+aisle_metadata_rows_loaded,134
+aisle_product_mapping,not available: synthetic products file has no aisle_id column

@@ -1,0 +1,361 @@
+pca_k,user_id,department
+5,1,bakery
+5,13,bakery
+5,24,bakery
+5,30,bakery
+5,37,bakery
+5,42,bakery
+5,57,bakery
+5,59,bakery
+5,80,bakery
+5,85,bakery
+5,13,beverages
+5,14,beverages
+5,35,beverages
+5,54,beverages
+5,62,beverages
+5,65,beverages
+5,100,beverages
+5,122,beverages
+5,127,beverages
+5,128,beverages
+5,66,breakfast
+5,200,breakfast
+5,228,breakfast
+5,236,breakfast
+5,238,breakfast
+5,288,breakfast
+5,293,breakfast
+5,305,breakfast
+5,306,breakfast
+5,356,breakfast
+5,39,canned goods
+5,51,canned goods
+5,61,canned goods
+5,77,canned goods
+5,184,canned goods
+5,247,canned goods
+5,341,canned goods
+5,352,canned goods
+5,358,canned goods
+5,438,canned goods
+5,11,dairy eggs
+5,15,dairy eggs
+5,17,dairy eggs
+5,21,dairy eggs
+5,24,dairy eggs
+5,33,dairy eggs
+5,43,dairy eggs
+5,45,dairy eggs
+5,67,dairy eggs
+5,81,dairy eggs
+5,10,dry goods pasta
+5,30,dry goods pasta
+5,62,dry goods pasta
+5,83,dry goods pasta
+5,85,dry goods pasta
+5,96,dry goods pasta
+5,107,dry goods pasta
+5,131,dry goods pasta
+5,176,dry goods pasta
+5,198,dry goods pasta
+5,19,frozen
+5,43,frozen
+5,54,frozen
+5,79,frozen
+5,92,frozen
+5,110,frozen
+5,120,frozen
+5,124,frozen
+5,151,frozen
+5,187,frozen
+5,63,household
+5,97,household
+5,108,household
+5,138,household
+5,142,household
+5,159,household
+5,174,household
+5,200,household
+5,224,household
+5,247,household
+5,4,pantry
+5,6,pantry
+5,22,pantry
+5,26,pantry
+5,29,pantry
+5,51,pantry
+5,56,pantry
+5,71,pantry
+5,77,pantry
+5,88,pantry
+5,23,personal care
+5,26,personal care
+5,48,personal care
+5,185,personal care
+5,187,personal care
+5,293,personal care
+5,334,personal care
+5,478,personal care
+5,482,personal care
+5,486,personal care
+5,1,produce
+5,4,produce
+5,14,produce
+5,18,produce
+5,26,produce
+5,35,produce
+5,38,produce
+5,47,produce
+5,67,produce
+5,87,produce
+5,4,snacks
+5,6,snacks
+5,13,snacks
+5,15,snacks
+5,21,snacks
+5,39,snacks
+5,47,snacks
+5,49,snacks
+5,60,snacks
+5,65,snacks
+10,1,bakery
+10,24,bakery
+10,30,bakery
+10,37,bakery
+10,42,bakery
+10,57,bakery
+10,59,bakery
+10,66,bakery
+10,80,bakery
+10,156,bakery
+10,13,beverages
+10,14,beverages
+10,35,beverages
+10,54,beverages
+10,62,beverages
+10,65,beverages
+10,100,beverages
+10,122,beverages
+10,127,beverages
+10,128,beverages
+10,66,breakfast
+10,200,breakfast
+10,228,breakfast
+10,236,breakfast
+10,238,breakfast
+10,288,breakfast
+10,293,breakfast
+10,305,breakfast
+10,306,breakfast
+10,356,breakfast
+10,39,canned goods
+10,51,canned goods
+10,61,canned goods
+10,77,canned goods
+10,184,canned goods
+10,247,canned goods
+10,341,canned goods
+10,352,canned goods
+10,358,canned goods
+10,438,canned goods
+10,11,dairy eggs
+10,15,dairy eggs
+10,17,dairy eggs
+10,21,dairy eggs
+10,24,dairy eggs
+10,33,dairy eggs
+10,43,dairy eggs
+10,45,dairy eggs
+10,54,dairy eggs
+10,67,dairy eggs
+10,10,dry goods pasta
+10,30,dry goods pasta
+10,62,dry goods pasta
+10,83,dry goods pasta
+10,85,dry goods pasta
+10,96,dry goods pasta
+10,107,dry goods pasta
+10,131,dry goods pasta
+10,176,dry goods pasta
+10,198,dry goods pasta
+10,19,frozen
+10,43,frozen
+10,54,frozen
+10,79,frozen
+10,92,frozen
+10,110,frozen
+10,120,frozen
+10,124,frozen
+10,151,frozen
+10,187,frozen
+10,63,household
+10,64,household
+10,97,household
+10,105,household
+10,108,household
+10,138,household
+10,142,household
+10,159,household
+10,174,household
+10,200,household
+10,4,pantry
+10,6,pantry
+10,26,pantry
+10,29,pantry
+10,51,pantry
+10,56,pantry
+10,64,pantry
+10,71,pantry
+10,77,pantry
+10,88,pantry
+10,23,personal care
+10,26,personal care
+10,48,personal care
+10,185,personal care
+10,187,personal care
+10,293,personal care
+10,334,personal care
+10,478,personal care
+10,482,personal care
+10,486,personal care
+10,4,produce
+10,14,produce
+10,18,produce
+10,22,produce
+10,26,produce
+10,30,produce
+10,38,produce
+10,47,produce
+10,52,produce
+10,62,produce
+10,4,snacks
+10,6,snacks
+10,13,snacks
+10,15,snacks
+10,21,snacks
+10,39,snacks
+10,47,snacks
+10,49,snacks
+10,60,snacks
+10,65,snacks
+20,1,bakery
+20,24,bakery
+20,30,bakery
+20,34,bakery
+20,37,bakery
+20,42,bakery
+20,57,bakery
+20,59,bakery
+20,66,bakery
+20,80,bakery
+20,13,beverages
+20,14,beverages
+20,35,beverages
+20,54,beverages
+20,62,beverages
+20,65,beverages
+20,100,beverages
+20,122,beverages
+20,127,beverages
+20,128,beverages
+20,66,breakfast
+20,200,breakfast
+20,228,breakfast
+20,236,breakfast
+20,238,breakfast
+20,288,breakfast
+20,293,breakfast
+20,305,breakfast
+20,306,breakfast
+20,356,breakfast
+20,39,canned goods
+20,51,canned goods
+20,61,canned goods
+20,77,canned goods
+20,184,canned goods
+20,247,canned goods
+20,341,canned goods
+20,352,canned goods
+20,358,canned goods
+20,438,canned goods
+20,11,dairy eggs
+20,15,dairy eggs
+20,17,dairy eggs
+20,21,dairy eggs
+20,24,dairy eggs
+20,31,dairy eggs
+20,33,dairy eggs
+20,43,dairy eggs
+20,54,dairy eggs
+20,67,dairy eggs
+20,10,dry goods pasta
+20,30,dry goods pasta
+20,62,dry goods pasta
+20,83,dry goods pasta
+20,85,dry goods pasta
+20,96,dry goods pasta
+20,107,dry goods pasta
+20,131,dry goods pasta
+20,176,dry goods pasta
+20,198,dry goods pasta
+20,19,frozen
+20,43,frozen
+20,54,frozen
+20,79,frozen
+20,92,frozen
+20,120,frozen
+20,124,frozen
+20,151,frozen
+20,187,frozen
+20,195,frozen
+20,63,household
+20,64,household
+20,97,household
+20,105,household
+20,108,household
+20,138,household
+20,142,household
+20,159,household
+20,174,household
+20,200,household
+20,4,pantry
+20,6,pantry
+20,14,pantry
+20,22,pantry
+20,26,pantry
+20,29,pantry
+20,41,pantry
+20,51,pantry
+20,56,pantry
+20,64,pantry
+20,23,personal care
+20,26,personal care
+20,48,personal care
+20,185,personal care
+20,187,personal care
+20,293,personal care
+20,334,personal care
+20,478,personal care
+20,482,personal care
+20,486,personal care
+20,4,produce
+20,14,produce
+20,18,produce
+20,22,produce
+20,38,produce
+20,47,produce
+20,52,produce
+20,62,produce
+20,67,produce
+20,75,produce
+20,4,snacks
+20,6,snacks
+20,13,snacks
+20,15,snacks
+20,21,snacks
+20,39,snacks
+20,47,snacks
+20,49,snacks
+20,60,snacks
+20,65,snacks

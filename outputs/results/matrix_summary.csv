@@ -1,0 +1,7 @@
+metric,value
+customers,1000.0
+products,200.0
+matrix_zero_percentage,77.415
+average_distinct_products_per_customer,45.17
+minimum_distinct_products_per_customer,14.0
+maximum_distinct_products_per_customer,90.0
